@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School Bursar System</title>
+<style>body{font:15px system-ui;margin:0;background:#f4f6f8}header{background:#1f3a5f;color:#fff;padding:12px 18px;display:flex;justify-content:space-between}
+main{max-width:980px;margin:16px auto;padding:0 12px}.card{background:#fff;border-radius:8px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0002}
+input,select,button{padding:8px;margin:3px 3px 3px 0;font:inherit}button{background:#1f3a5f;color:#fff;border:0;border-radius:5px;cursor:pointer}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}.k{display:inline-block;margin:6px 18px 6px 0}.k b{display:block;font-size:20px}
+.err{color:#b00020}.hide{display:none}</style></head><body>
+<header><b>School Bursar System</b><span id="who"></span></header><main>
+<div id="login" class="card"><h3>Sign in</h3><input id="u" placeholder="Username" autocomplete="username"><input id="p" type="password" placeholder="Password" autocomplete="current-password"><button id="go">Sign in</button> <span id="le" class="err"></span></div>
+<div id="app" class="hide">
+<div class="card" id="dash"></div>
+<div class="card"><h3>Students</h3><input id="q" placeholder="Search name / adm no / phone"><button id="sq">Search</button><table id="st"></table></div>
+<div class="card" id="payc"><h3>Record payment</h3><input id="pa" placeholder="Student ID"><input id="pm" placeholder="Amount"><select id="pt"><option>mpesa</option><option>cash</option><option>bank</option><option>cheque</option></select><input id="pr" placeholder="Reference"><button id="pp">Record</button> <span id="pe"></span></div>
+<div class="card"><h3>Arrears</h3><button id="ar">Load</button> <a href="/api/reports/arrears?format=csv">Download CSV</a><table id="at"></table></div>
+</div></main><script src="/static/app.js"></script></body></html>
