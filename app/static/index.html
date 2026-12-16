@@ -1,15 +1,179 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>School Bursar System</title>
-<style>body{font:15px system-ui;margin:0;background:#f4f6f8}header{background:#1f3a5f;color:#fff;padding:12px 18px;display:flex;justify-content:space-between}
-main{max-width:980px;margin:16px auto;padding:0 12px}.card{background:#fff;border-radius:8px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0002}
-input,select,button{padding:8px;margin:3px 3px 3px 0;font:inherit}button{background:#1f3a5f;color:#fff;border:0;border-radius:5px;cursor:pointer}
-table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}.k{display:inline-block;margin:6px 18px 6px 0}.k b{display:block;font-size:20px}
-.err{color:#b00020}.hide{display:none}</style></head><body>
-<header><b>School Bursar System</b><span id="who"></span></header><main>
-<div id="login" class="card"><h3>Sign in</h3><input id="u" placeholder="Username" autocomplete="username"><input id="p" type="password" placeholder="Password" autocomplete="current-password"><button id="go">Sign in</button> <span id="le" class="err"></span></div>
-<div id="app" class="hide">
-<div class="card" id="dash"></div>
-<div class="card"><h3>Students</h3><input id="q" placeholder="Search name / adm no / phone"><button id="sq">Search</button><table id="st"></table></div>
-<div class="card" id="payc"><h3>Record payment</h3><input id="pa" placeholder="Student ID"><input id="pm" placeholder="Amount"><select id="pt"><option>mpesa</option><option>cash</option><option>bank</option><option>cheque</option></select><input id="pr" placeholder="Reference"><button id="pp">Record</button> <span id="pe"></span></div>
-<div class="card"><h3>Arrears</h3><button id="ar">Load</button> <a href="/api/reports/arrears?format=csv">Download CSV</a><table id="at"></table></div>
-</div></main><script src="/static/app.js"></script></body></html>
+<style>
+:root{font:15px system-ui;color:#17202a;background:#f4f6f8}
+*{box-sizing:border-box}body{margin:0}header{background:#1f3a5f;color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center}
+main{max-width:1100px;margin:16px auto;padding:0 12px}.card{background:#fff;border-radius:8px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0002}
+input,select,button{padding:8px;margin:3px 3px 3px 0;font:inherit}input,select{max-width:100%}button{background:#1f3a5f;color:#fff;border:0;border-radius:5px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}.secondary{background:#596979}.danger{background:#9e2525}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}nav button[aria-current=true]{background:#087e8b}
+table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px solid #ddd;padding:7px;text-align:left;vertical-align:top}th{background:#f8f9fa}
+.k{display:inline-block;margin:6px 18px 6px 0}.k b{display:block;font-size:20px}.error{color:#b00020}.notice{min-height:1.4em}
+.hidden{display:none!important}.form-grid{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.actions{display:flex;flex-wrap:wrap;gap:4px}
+.table-wrap{overflow-x:auto}.alloc-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+@media(max-width:600px){header{gap:8px;align-items:flex-start}input,select{width:100%}.form-grid>*{flex:1 1 100%}}
+</style>
+</head>
+<body>
+<header><b>School Bursar System</b><div><span id="who"></span> <button id="logout" class="secondary hidden" type="button">Sign out</button></div></header>
+<main>
+<section id="login" class="card">
+  <h1>Sign in</h1>
+  <form id="login-form" class="form-grid">
+    <input id="u" placeholder="Username" autocomplete="username" required>
+    <input id="p" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button id="go" type="submit">Sign in</button>
+  </form>
+  <p id="le" class="notice error" role="alert"></p>
+</section>
+<section id="app" class="hidden">
+  <nav aria-label="Main navigation">
+    <button type="button" data-view="dashboard">Dashboard</button>
+    <button type="button" data-view="students">Students</button>
+    <button type="button" data-view="fees">Fees</button>
+    <button type="button" data-view="payments">Payments</button>
+    <button type="button" data-view="expenses">Expenses</button>
+    <button type="button" data-view="reports">Reports</button>
+  </nav>
+  <section id="view-dashboard" class="card">
+    <h1>Dashboard</h1><div id="dash"></div>
+    <p id="dashboard-message" class="notice" role="status"></p>
+    <button id="refresh-dashboard" type="button">Refresh</button>
+  </section>
+  <section id="view-students" class="hidden">
+    <div class="card">
+      <h1>Students</h1>
+      <form id="search-form" class="form-grid">
+        <input id="q" placeholder="Search name, admission number, or phone">
+        <button type="submit">Search</button>
+      </form>
+      <p id="student-message" class="notice" role="status"></p>
+      <div class="table-wrap"><table id="st"></table></div>
+    </div>
+    <div id="student-create-card" class="card">
+      <h2>Add student</h2>
+      <form id="student-form" class="form-grid">
+        <input name="adm_no" placeholder="Admission number" required maxlength="32">
+        <input name="name" placeholder="Student name" required maxlength="120">
+        <select name="section" required><option value="">Section</option><option value="primary">Primary</option><option value="secondary">Secondary</option></select>
+        <input name="grade" placeholder="Grade / class" required maxlength="30">
+        <input name="guardian_name" placeholder="Guardian name" maxlength="120">
+        <input name="guardian_phone" placeholder="Guardian phone" maxlength="20">
+        <button type="submit">Add student</button>
+      </form>
+      <p id="student-create-message" class="notice" role="status"></p>
+    </div>
+    <div id="student-edit-card" class="card hidden">
+      <h2>Edit student <span id="editing-admission"></span></h2>
+      <form id="student-edit-form" class="form-grid">
+        <input name="adm_no" placeholder="Admission number" required maxlength="32">
+        <input name="name" placeholder="Student name" required maxlength="120">
+        <select name="section" required><option value="primary">Primary</option><option value="secondary">Secondary</option></select>
+        <input name="grade" placeholder="Grade / class" required maxlength="30">
+        <input name="guardian_name" placeholder="Guardian name" maxlength="120">
+        <input name="guardian_phone" placeholder="Guardian phone" maxlength="20">
+        <button type="submit">Save changes</button>
+        <button id="cancel-edit" class="secondary" type="button">Cancel</button>
+      </form>
+      <p id="student-edit-message" class="notice" role="status"></p>
+    </div>
+    <div id="statement-card" class="card hidden">
+      <h2>Student statement: <span id="statement-name"></span></h2>
+      <div class="table-wrap"><table id="statement-table"></table></div>
+      <p id="statement-message" class="notice" role="status"></p>
+    </div>
+  </section>
+  <section id="view-fees" class="hidden">
+    <div class="card">
+      <h1>Issue a fee invoice</h1>
+      <p>Charge one student or apply the same fee to an active class.</p>
+      <form id="invoice-form" class="form-grid">
+        <input name="student_id" type="number" min="1" placeholder="Student ID" required>
+        <input name="term" placeholder="Term (e.g. Term 1)" required maxlength="30">
+        <input name="description" placeholder="Description" required maxlength="200">
+        <input name="amount" type="number" min="0.01" step="0.01" placeholder="Amount (KSh)" required>
+        <button type="submit">Invoice student</button>
+      </form>
+      <p id="invoice-message" class="notice" role="status"></p>
+    </div>
+    <div class="card">
+      <h2>Bulk class invoice</h2>
+      <form id="bulk-invoice-form" class="form-grid">
+        <select name="section" required><option value="">Section</option><option value="primary">Primary</option><option value="secondary">Secondary</option></select>
+        <input name="grade" placeholder="Grade / class" required maxlength="30">
+        <input name="term" placeholder="Term" required maxlength="30">
+        <input name="description" placeholder="Description" required maxlength="200">
+        <input name="amount" type="number" min="0.01" step="0.01" placeholder="Amount per student (KSh)" required>
+        <button type="submit">Invoice class</button>
+      </form>
+      <p id="bulk-invoice-message" class="notice" role="status"></p>
+    </div>
+  </section>
+  <section id="view-payments" class="hidden">
+    <div class="card">
+      <h1>Record payment</h1>
+      <p>Add one or more student allocations. Their amounts must add up to the payment total.</p>
+      <form id="payment-form">
+        <div class="form-grid">
+          <input name="amount" type="number" min="0.01" step="0.01" placeholder="Total (KSh)" required>
+          <select name="method" required><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank</option><option value="cheque">Cheque</option></select>
+          <input name="reference" placeholder="Transaction reference (required for M-Pesa)" maxlength="64">
+          <input name="payer" placeholder="Payer name" maxlength="120">
+        </div>
+        <div id="allocations"></div>
+        <button id="add-allocation" class="secondary" type="button">Add student allocation</button>
+        <button type="submit">Record payment</button>
+      </form>
+      <p id="payment-message" class="notice" role="status"></p>
+      <div id="receipt-link" class="hidden"></div>
+    </div>
+  </section>
+  <section id="view-expenses" class="hidden">
+    <div id="expense-create-card" class="card">
+      <h1>Record expense</h1>
+      <form id="expense-form" class="form-grid">
+        <input name="description" placeholder="Description" required maxlength="300">
+        <input name="amount" type="number" min="0.01" step="0.01" placeholder="Amount (KSh)" required>
+        <select name="category" required>
+          <option value="">Category</option><option value="salaries">Salaries</option><option value="food">Food</option>
+          <option value="utilities">Utilities</option><option value="stationery">Stationery</option><option value="maintenance">Maintenance</option>
+          <option value="transport">Transport</option><option value="infrastructure">Infrastructure</option><option value="administration">Administration</option>
+        </select>
+        <input name="supplier" placeholder="Supplier (optional)" maxlength="120">
+        <input name="invoice_ref" placeholder="Supplier invoice reference" maxlength="64">
+        <button type="submit">Save expense</button>
+      </form>
+      <p id="expense-create-message" class="notice" role="status"></p>
+    </div>
+    <div class="card">
+      <h2>Expense register</h2>
+      <div class="form-grid"><label for="expense-method">Payment method for approved expenses</label>
+        <select id="expense-method"><option value="cash">Cash</option><option value="bank">Bank</option><option value="mpesa">M-Pesa</option><option value="cheque">Cheque</option></select>
+        <button id="refresh-expenses" type="button">Refresh</button></div>
+      <p id="expense-message" class="notice" role="status"></p>
+      <div class="table-wrap"><table id="expense-table"></table></div>
+    </div>
+  </section>
+  <section id="view-reports" class="hidden">
+    <div class="card">
+      <h1>Reports</h1>
+      <div class="actions">
+        <button id="load-arrears" type="button">Arrears</button>
+        <a id="download-arrears" href="/api/reports/arrears?format=csv">Download arrears CSV</a>
+        <button id="load-collections" type="button">Collections</button>
+        <button id="load-trial-balance" type="button">Trial balance</button>
+        <button id="load-audit" type="button">Audit log</button>
+      </div>
+      <p id="report-message" class="notice" role="status"></p>
+      <div class="table-wrap"><table id="report-table"></table></div>
+    </div>
+  </section>
+</section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

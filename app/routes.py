@@ -117,6 +117,13 @@ def logout():
     audit("logout"); db.session.commit(); session.clear(); return jsonify(ok=True)
 
 
+@bp.get("/session")
+@need("student.read")
+def current_session():
+    return jsonify(username=g.user.username, role=g.user.role, csrf=session["csrf"],
+                   permissions=sorted(PERMS[g.user.role]))
+
+
 @bp.post("/users")
 @need("user.manage")
 def create_user():
@@ -157,6 +164,45 @@ def add_student():
     except IntegrityError: raise ApiError("Admission number exists", 409)
     audit("student_create", "student", s.id); db.session.commit()
     return jsonify(sdict(s)), 201
+
+
+@bp.patch("/students/<int:sid>")
+@need("student.write")
+def update_student(sid):
+    d = body()
+    allowed = {"adm_no", "name", "section", "grade", "guardian_name", "guardian_phone"}
+    if not d or set(d) - allowed:
+        raise ApiError("Provide valid student fields to update")
+    s = db.session.get(Student, sid)
+    if not s: raise ApiError("Not found", 404)
+    if "section" in d and d["section"] not in SECTIONS:
+        raise ApiError("section must be primary or secondary")
+    for field, maxlen in (("adm_no", 32), ("name", 120), ("grade", 30),
+                          ("guardian_name", 120), ("guardian_phone", 20)):
+        if field in d:
+            value = text(d, field, maxlen, required=field not in ("guardian_name", "guardian_phone"))
+            setattr(s, field, value.upper() if field == "adm_no" else value)
+    if "section" in d:
+        s.section = d["section"]
+    try:
+        db.session.flush()
+    except IntegrityError:
+        raise ApiError("Admission number exists", 409)
+    audit("student_update", "student", s.id, fields=sorted(d))
+    db.session.commit()
+    return jsonify(sdict(s))
+
+
+@bp.post("/students/<int:sid>/deactivate")
+@need("student.write")
+def deactivate_student(sid):
+    s = db.session.get(Student, sid)
+    if not s: raise ApiError("Not found", 404)
+    if not s.active: raise ApiError("Student is already inactive", 409)
+    s.active = False
+    audit("student_deactivate", "student", s.id)
+    db.session.commit()
+    return jsonify(ok=True)
 
 
 @bp.get("/students")

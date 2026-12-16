@@ -3,10 +3,12 @@ import pytest
 from werkzeug.security import generate_password_hash
 from app import create_app
 from app.models import db, seed_core, User, Payment, AuditLog
+from app.routes import _fails
 
 
 @pytest.fixture()
 def app():
+    _fails.clear()
     a = create_app({"SQLALCHEMY_DATABASE_URI": "sqlite://", "TESTING": True})
     with a.app_context():
         db.create_all(); seed_core()
@@ -88,3 +90,21 @@ def test_audit_append_only(app):
         db.session.add(AuditLog(action="t")); db.session.commit()
         row = db.session.query(AuditLog).first(); row.action = "tampered"
         with pytest.raises(RuntimeError): db.session.commit()
+
+
+def test_student_edit_deactivate_and_session_restore(app):
+    b, sid = setup_student(app)
+    session_info = b.get("/api/session")
+    assert session_info.status_code == 200
+    assert session_info.json["username"] == "bur"
+    assert session_info.json["csrf"] == b.h["X-CSRF-Token"]
+
+    updated = b.patch(f"/api/students/{sid}", json={"name": "Jane", "guardian_phone": "0712345678"}, headers=b.h)
+    assert updated.status_code == 200
+    assert updated.json["name"] == "Jane"
+    assert updated.json["guardian_phone"] == "0712345678"
+    assert b.patch(f"/api/students/{sid}", json={"section": "tertiary"}, headers=b.h).status_code == 400
+
+    assert b.post(f"/api/students/{sid}/deactivate", json={}, headers=b.h).status_code == 200
+    assert b.get("/api/students").json == []
+    assert b.post(f"/api/students/{sid}/deactivate", json={}, headers=b.h).status_code == 409
