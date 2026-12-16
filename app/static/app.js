@@ -1,7 +1,16 @@
 let csrf = "";
 let permissions = new Set();
 let students = [];
+let expenseEntries = [];
 const $ = id => document.getElementById(id);
+
+function formatKsh(value) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return String(value ?? "");
+  return `KSh ${new Intl.NumberFormat("en-KE", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  }).format(amount)}`;
+}
 
 async function api(path, method = "GET", data) {
   const headers = {"X-CSRF-Token": csrf};
@@ -106,15 +115,18 @@ async function loadDashboard() {
   try {
     const data = await api("/reports/dashboard");
     $("dash").replaceChildren();
+    $("dash").classList.add("metric-grid");
     [["Billed", data.billed], ["Collected", data.collected], ["Receivables", data.receivables],
       ["Expenditure", data.expenditure], ["Cash available", data.cash_available], ["Students", data.students]]
       .forEach(([label, value]) => {
         const metric = document.createElement("span");
-        metric.className = "k";
-        metric.textContent = label;
+        metric.className = "metric-card";
+        const title = document.createElement("span");
+        title.className = "metric-label";
+        title.textContent = label;
         const amount = document.createElement("b");
-        amount.textContent = value;
-        metric.appendChild(amount);
+        amount.textContent = label === "Students" ? Number(value).toLocaleString("en-KE") : formatKsh(value);
+        metric.append(title, amount);
         $("dash").appendChild(metric);
       });
     notice("dashboard-message");
@@ -140,7 +152,7 @@ async function searchStudents() {
     students.forEach(student => {
       const row = body.insertRow();
       [student.id, student.adm_no, student.name, `${student.section} ${student.grade}`,
-        [student.guardian_name, student.guardian_phone].filter(Boolean).join(" · "), student.balance]
+        [student.guardian_name, student.guardian_phone].filter(Boolean).join(" · "), formatKsh(student.balance)]
         .forEach(value => addCell(row, value));
       const actions = row.insertCell();
       actions.className = "actions";
@@ -173,7 +185,8 @@ async function loadStatement(student) {
   try {
     const data = await api(`/students/${student.id}/statement`);
     fill($("statement-table"), ["Date", "Type", "Description", "Amount (KSh)", "Running balance"],
-      data.lines.map(line => [new Date(line.date).toLocaleString(), line.type, line.description, line.amount, line.running]));
+      data.lines.map(line => [new Date(line.date).toLocaleString(), line.type, line.description,
+        formatKsh(line.amount), formatKsh(line.running)]));
     notice("statement-message");
   } catch (error) {
     notice("statement-message", error.message, true);
@@ -221,6 +234,25 @@ function refreshAllocationOptions() {
   });
 }
 
+function updateAllocationSummary() {
+  const total = Math.max(Number($("payment-form").elements.amount.value) || 0, 0);
+  const allocated = Array.from(document.querySelectorAll("#allocations .allocation-amount"))
+    .reduce((sum, input) => sum + (Number(input.value) || 0), 0);
+  const progress = $("allocation-progress");
+  const summary = $("allocation-summary");
+  progress.max = Math.max(total, 0.01);
+  progress.value = Math.min(allocated, total);
+  summary.classList.remove("error");
+  if (allocated > total + 0.005) {
+    summary.textContent = `Overallocated by ${formatKsh(allocated - total)}.`;
+    summary.classList.add("error");
+  } else if (total > 0 && Math.abs(allocated - total) < 0.005) {
+    summary.textContent = `Allocation matches payment total: ${formatKsh(total)}.`;
+  } else {
+    summary.textContent = `Allocated ${formatKsh(allocated)} of ${formatKsh(total)} · ${formatKsh(Math.max(total - allocated, 0))} remaining.`;
+  }
+}
+
 function addAllocationRow() {
   if ($("allocations").children.length >= 20) {
     notice("payment-message", "A payment can be allocated to at most 20 students.", true);
@@ -243,42 +275,74 @@ function addAllocationRow() {
   const remove = addButton(row, "Remove", () => {
     row.remove();
     if (!$("allocations").children.length) addAllocationRow();
+    updateAllocationSummary();
   }, "danger");
   remove.setAttribute("aria-label", "Remove allocation");
   row.prepend(amount);
   row.prepend(student);
   $("allocations").appendChild(row);
   refreshAllocationOptions();
+  row.addEventListener("input", updateAllocationSummary);
+  row.addEventListener("change", updateAllocationSummary);
+  updateAllocationSummary();
+}
+
+function renderExpenses() {
+  const counts = {pending: 0, approved: 0, paid: 0, rejected: 0};
+  expenseEntries.forEach(expense => {
+    if (Object.hasOwn(counts, expense.status)) counts[expense.status] += 1;
+  });
+  const summary = $("expense-summary");
+  summary.replaceChildren();
+  [
+    ["Awaiting approval", counts.pending, "pending"],
+    ["Ready to pay", counts.approved, ""],
+    ["Paid", counts.paid, ""],
+    ["All expenses", expenseEntries.length, ""]
+  ].forEach(([label, count, className]) => {
+    const stat = document.createElement("div");
+    stat.className = `queue-stat ${className}`.trim();
+    const title = document.createElement("span");
+    title.textContent = label;
+    const value = document.createElement("b");
+    value.textContent = count;
+    stat.append(title, value);
+    summary.appendChild(stat);
+  });
+
+  const filter = $("expense-status-filter").value;
+  const expenses = filter === "all" ? expenseEntries : expenseEntries.filter(item => item.status === filter);
+  const table = $("expense-table");
+  table.replaceChildren();
+  const head = table.createTHead().insertRow();
+  ["ID", "Description", "Amount (KSh)", "Category", "Supplier", "Status", "Actions"].forEach(label => {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    head.appendChild(th);
+  });
+  const body = table.createTBody();
+  expenses.forEach(expense => {
+    const row = body.insertRow();
+    [expense.id, expense.description, formatKsh(expense.amount), expense.category, expense.supplier, expense.status]
+      .forEach(value => addCell(row, value));
+    const actions = row.insertCell();
+    actions.className = "actions";
+    if (expense.status === "pending" && can("expense.approve")) {
+      addButton(actions, "Approve", () => updateExpense(expense.id, "approve"), "secondary");
+      addButton(actions, "Reject", () => updateExpense(expense.id, "reject"), "danger");
+    }
+    if (expense.status === "approved" && can("expense.pay")) {
+      addButton(actions, "Mark paid", () => payExpense(expense.id), "secondary");
+    }
+  });
+  notice("expense-message", `${expenses.length} shown from ${expenseEntries.length} expense record${expenseEntries.length === 1 ? "" : "s"} returned.`);
 }
 
 async function loadExpenses() {
   try {
-    const expenses = await api("/expenses");
-    const table = $("expense-table");
-    table.replaceChildren();
-    const head = table.createTHead().insertRow();
-    ["ID", "Description", "Amount (KSh)", "Category", "Supplier", "Status", "Actions"].forEach(label => {
-      const th = document.createElement("th");
-      th.scope = "col";
-      th.textContent = label;
-      head.appendChild(th);
-    });
-    const body = table.createTBody();
-    expenses.forEach(expense => {
-      const row = body.insertRow();
-      [expense.id, expense.description, expense.amount, expense.category, expense.supplier, expense.status]
-        .forEach(value => addCell(row, value));
-      const actions = row.insertCell();
-      actions.className = "actions";
-      if (expense.status === "pending" && can("expense.approve")) {
-        addButton(actions, "Approve", () => updateExpense(expense.id, "approve"), "secondary");
-        addButton(actions, "Reject", () => updateExpense(expense.id, "reject"), "danger");
-      }
-      if (expense.status === "approved" && can("expense.pay")) {
-        addButton(actions, "Mark paid", () => payExpense(expense.id), "secondary");
-      }
-    });
-    notice("expense-message", `${expenses.length} expense${expenses.length === 1 ? "" : "s"} listed.`);
+    expenseEntries = await api("/expenses");
+    renderExpenses();
   } catch (error) {
     notice("expense-message", error.message, true);
   }
@@ -309,15 +373,15 @@ async function loadReport(kind) {
     if (kind === "arrears") {
       const rows = await api("/reports/arrears");
       fill(table, ["Admission", "Name", "Section", "Grade", "Balance (KSh)"],
-        rows.map(row => [row.adm_no, row.name, row.section, row.grade, row.balance]));
+        rows.map(row => [row.adm_no, row.name, row.section, row.grade, formatKsh(row.balance)]));
     } else if (kind === "collections") {
       const rows = await api("/reports/collections");
       fill(table, ["Section", "Method", "Collected (KSh)"],
-        rows.map(row => [row.section, row.method, row.total]));
+        rows.map(row => [row.section, row.method, formatKsh(row.total)]));
     } else if (kind === "trial-balance") {
       const report = await api("/reports/trial-balance");
       fill(table, ["Code", "Account", "Type", "Debits", "Credits", "Balance"],
-        report.accounts.map(row => [row.code, row.name, row.type, row.debit, row.credit, row.balance]));
+        report.accounts.map(row => [row.code, row.name, row.type, formatKsh(row.debit), formatKsh(row.credit), formatKsh(row.balance)]));
       notice("report-message", report.balanced ? "Trial balance is balanced." : "Warning: trial balance does not balance.", !report.balanced);
       return;
     } else if (kind === "audit") {
@@ -409,7 +473,7 @@ $("invoice-form").addEventListener("submit", async event => {
   try {
     const result = await api(`/students/${id}/invoices`, "POST", data);
     event.currentTarget.reset();
-    notice("invoice-message", `Invoice created. New balance: KSh ${result.balance}.`);
+    notice("invoice-message", `Invoice created. New balance: ${formatKsh(result.balance)}.`);
     if (can("report.read")) await loadDashboard();
   } catch (error) {
     notice("invoice-message", error.message, true);
@@ -430,6 +494,9 @@ $("bulk-invoice-form").addEventListener("submit", async event => {
 });
 
 $("add-allocation").addEventListener("click", addAllocationRow);
+$("payment-form").addEventListener("input", updateAllocationSummary);
+$("payment-form").addEventListener("change", updateAllocationSummary);
+$("expense-status-filter").addEventListener("change", renderExpenses);
 
 $("payment-form").addEventListener("submit", async event => {
   event.preventDefault();
@@ -441,7 +508,7 @@ $("payment-form").addEventListener("submit", async event => {
   }));
   try {
     const result = await api("/payments", "POST", {...formData, allocations});
-    notice("payment-message", `Payment recorded. Receipt ${result.receipt_no}. Student credit created: KSh ${result.credit_created}.`);
+    notice("payment-message", `Payment recorded. Receipt ${result.receipt_no}. Student credit created: ${formatKsh(result.credit_created)}.`);
     $("receipt-link").replaceChildren();
     const link = document.createElement("a");
     link.href = `/api/payments/${result.id}/receipt`;

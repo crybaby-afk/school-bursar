@@ -5,24 +5,42 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>School Bursar System</title>
 <style>
-:root{font:15px system-ui;color:#17202a;background:#f4f6f8}
-*{box-sizing:border-box}body{margin:0}header{background:#1f3a5f;color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center}
-main{max-width:1100px;margin:16px auto;padding:0 12px}.card{background:#fff;border-radius:8px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0002}
-input,select,button{padding:8px;margin:3px 3px 3px 0;font:inherit}input,select{max-width:100%}button{background:#1f3a5f;color:#fff;border:0;border-radius:5px;cursor:pointer}
-button:disabled{opacity:.55;cursor:wait}.secondary{background:#596979}.danger{background:#9e2525}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}nav button[aria-current=true]{background:#087e8b}
-table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px solid #ddd;padding:7px;text-align:left;vertical-align:top}th{background:#f8f9fa}
-.k{display:inline-block;margin:6px 18px 6px 0}.k b{display:block;font-size:20px}.error{color:#b00020}.notice{min-height:1.4em}
-.hidden{display:none!important}.form-grid{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.actions{display:flex;flex-wrap:wrap;gap:4px}
-.table-wrap{overflow-x:auto}.alloc-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-@media(max-width:600px){header{gap:8px;align-items:flex-start}input,select{width:100%}.form-grid>*{flex:1 1 100%}}
+:root{font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b3a;background:#f3f6f8;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-width:0}header{min-height:72px;background:#102d40;color:#fff;padding:12px clamp(16px,3vw,36px);display:flex;justify-content:space-between;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:11px}.brand-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#16a394;color:#062e34;font-weight:800;letter-spacing:-.04em}.brand-copy b,.brand-copy small{display:block}.brand-copy b{font-size:16px}.brand-copy small{color:#b6c8d1;font-size:12px}.header-actions{display:flex;align-items:center;gap:12px;color:#d5e0e5;font-size:13px}
+main{max-width:1500px;margin:24px auto;padding:0 clamp(14px,3vw,36px)}#app{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px;align-items:start}
+nav{grid-column:1;grid-row:1;position:sticky;top:20px;display:flex;flex-direction:column;gap:5px;padding:13px 10px;background:#fff;border:1px solid #e4eaee;border-radius:16px;box-shadow:0 8px 26px #173a4b0a}
+.nav-label{margin:2px 9px 8px;color:#748694;font-size:11px;font-weight:750;letter-spacing:.11em}
+nav button{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;background:transparent;color:#4b606d;text-align:left;font-weight:600}
+nav button:hover{background:#f0f7f7;color:#10685f}nav button[aria-current=true]{background:#e5f5f2;color:#08776c}
+section[id^="view-"]{grid-column:2;grid-row:1;min-width:0}.card{background:#fff;border:1px solid #e5ebee;border-radius:16px;padding:clamp(16px,2.4vw,25px);margin-bottom:16px;box-shadow:0 8px 26px #173a4b0a}
+h1,h2{color:#193648;line-height:1.25}h1{font-size:clamp(23px,3vw,30px);margin:0 0 7px}h2{font-size:19px;margin:0 0 12px}p{color:#667b87}
+.page-intro{margin:0 0 21px}.eyebrow{display:block;margin-bottom:5px;color:#148779;font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+input,select,button{padding:10px 12px;margin:3px 3px 3px 0;font:inherit}input,select{max-width:100%;border:1px solid #cdd9df;border-radius:8px;background:#fff;color:#203746}input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid #36b8a7;outline-offset:2px}
+button{background:#137e72;color:#fff;border:0;border-radius:8px;cursor:pointer;font-weight:650;transition:background .15s,transform .15s}button:hover{background:#0d675e}button:disabled{opacity:.55;cursor:wait}.secondary{background:#e9eff2;color:#294654}.secondary:hover{background:#dce7eb}.danger{background:#a53e3e}.danger:hover{background:#843030}
+table{width:100%;border-collapse:collapse;margin-top:9px;font-size:14px}td,th{border-bottom:1px solid #e7edef;padding:11px 10px;text-align:left;vertical-align:top}th{background:#f6f9fa;color:#506874;font-size:12px;font-weight:700;letter-spacing:.02em}tbody tr:hover{background:#fafcfc}
+.metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}.metric-card{min-height:112px;padding:17px;border:1px solid #e5ebee;border-radius:13px;background:linear-gradient(145deg,#fff,#f8fbfb)}.metric-label{display:block;color:#637986;font-size:13px}.metric-card b{display:block;margin-top:8px;color:#143b49;font-size:clamp(18px,2vw,24px);font-variant-numeric:tabular-nums}
+.error{color:#a62532}.notice{min-height:1.4em;margin:10px 0;color:#58717c}.form-grid{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.form-grid>*{flex:1 1 150px}.form-grid button{flex:0 0 auto}.actions{display:flex;flex-wrap:wrap;gap:5px}.actions button{margin:0}
+.table-wrap{overflow-x:auto;border:1px solid #e7edef;border-radius:10px}.table-wrap table{margin:0}.alloc-row{display:grid;grid-template-columns:minmax(180px,1fr) minmax(130px,.55fr) auto;gap:8px;align-items:center;margin:10px 0}.alloc-row input,.alloc-row select{width:100%;margin:0}
+.allocation-guide{padding:13px 15px;margin:12px 0 15px;border-radius:10px;background:#f2f7f8}.allocation-guide p{margin:5px 0 0;font-size:13px}.allocation-guide strong{color:#1b4d57}.allocation-guide progress{width:100%;height:8px;margin-top:8px;accent-color:#159789}
+.queue-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.queue-stat{padding:13px 14px;border:1px solid #e5ebee;border-radius:11px;background:#f8fafb}.queue-stat span{display:block;color:#647985;font-size:12px}.queue-stat b{display:block;margin-top:4px;color:#183a4a;font-size:22px;font-variant-numeric:tabular-nums}.queue-stat.pending{background:#fff8e9;border-color:#f0dfb8}.queue-stat.pending b{color:#98640a}
+.filter-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}.filter-row label{color:#526a76;font-size:13px;font-weight:650}.filter-row select{min-width:180px}
+.hidden{display:none!important}#login{max-width:520px;margin:8vh auto;padding:32px}.login-mark{display:grid;place-items:center;width:48px;height:48px;margin-bottom:18px;border-radius:14px;background:#e4f5f2;color:#0b796d;font-weight:800}
+@media(max-width:850px){#app{grid-template-columns:1fr;gap:14px}nav{grid-column:1;grid-row:1;position:static;flex-direction:row;overflow-x:auto;padding:8px;white-space:nowrap}nav .nav-label{display:none}nav button{width:auto;flex:0 0 auto;padding:9px 12px}section[id^="view-"]{grid-column:1;grid-row:2}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){header{min-height:64px}.header-actions{gap:6px;font-size:12px}.header-actions #who{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}main{margin:13px auto}.metric-grid{grid-template-columns:1fr 1fr;gap:8px}.metric-card{min-height:96px;padding:13px}.queue-summary{grid-template-columns:1fr 1fr}nav{flex-wrap:wrap;overflow:visible;white-space:normal}nav button{flex:1 1 auto;justify-content:center}.form-grid>*{flex:1 1 100%;min-width:0}.form-grid input,.form-grid select{width:100%;min-width:0}.alloc-row{grid-template-columns:1fr 1fr}.alloc-row .danger{grid-column:1/-1;justify-self:start}.filter-row{align-items:flex-start;flex-direction:column}.filter-row select{width:100%}#login{margin:5vh auto;padding:22px}}
 </style>
 </head>
 <body>
-<header><b>School Bursar System</b><div><span id="who"></span> <button id="logout" class="secondary hidden" type="button">Sign out</button></div></header>
+<header>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">SB</span><div class="brand-copy"><b>School Bursar</b><small>Finance dashboard</small></div></div>
+  <div class="header-actions"><span id="who"></span><button id="logout" class="secondary hidden" type="button">Sign out</button></div>
+</header>
 <main>
 <section id="login" class="card">
-  <h1>Sign in</h1>
+  <span class="login-mark" aria-hidden="true">SB</span>
+  <span class="eyebrow">School finance</span>
+  <h1>Welcome back</h1>
+  <p class="page-intro">Sign in to manage student accounts, collections, and expenses.</p>
   <form id="login-form" class="form-grid">
     <input id="u" placeholder="Username" autocomplete="username" required>
     <input id="p" type="password" placeholder="Password" autocomplete="current-password" required>
@@ -32,6 +50,7 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px
 </section>
 <section id="app" class="hidden">
   <nav aria-label="Main navigation">
+    <p class="nav-label">WORKSPACE</p>
     <button type="button" data-view="dashboard">Dashboard</button>
     <button type="button" data-view="students">Students</button>
     <button type="button" data-view="fees">Fees</button>
@@ -40,6 +59,7 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px
     <button type="button" data-view="reports">Reports</button>
   </nav>
   <section id="view-dashboard" class="card">
+    <span class="eyebrow">Overview</span>
     <h1>Dashboard</h1><div id="dash"></div>
     <p id="dashboard-message" class="notice" role="status"></p>
     <button id="refresh-dashboard" type="button">Refresh</button>
@@ -125,6 +145,11 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px
           <input name="payer" placeholder="Payer name" maxlength="120">
         </div>
         <div id="allocations"></div>
+        <div class="allocation-guide">
+          <strong id="allocation-summary">Allocated KSh 0.00 of KSh 0.00</strong>
+          <progress id="allocation-progress" value="0" max="1" aria-label="Payment allocation progress"></progress>
+          <p>Allocations must match the payment total before recording. Any amount beyond a student’s balance is kept as credit.</p>
+        </div>
         <button id="add-allocation" class="secondary" type="button">Add student allocation</button>
         <button type="submit">Record payment</button>
       </form>
@@ -150,10 +175,19 @@ table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px
       <p id="expense-create-message" class="notice" role="status"></p>
     </div>
     <div class="card">
-      <h2>Expense register</h2>
+      <h2>Expense approval queue</h2>
+      <p>Review submitted expenses, then pay approved items.</p>
       <div class="form-grid"><label for="expense-method">Payment method for approved expenses</label>
         <select id="expense-method"><option value="cash">Cash</option><option value="bank">Bank</option><option value="mpesa">M-Pesa</option><option value="cheque">Cheque</option></select>
         <button id="refresh-expenses" type="button">Refresh</button></div>
+      <div id="expense-summary" class="queue-summary" aria-live="polite"></div>
+      <div class="filter-row">
+        <label for="expense-status-filter">Filter expense queue</label>
+        <select id="expense-status-filter">
+          <option value="all">All expenses</option><option value="pending">Awaiting approval</option>
+          <option value="approved">Approved / ready to pay</option><option value="paid">Paid</option><option value="rejected">Rejected</option>
+        </select>
+      </div>
       <p id="expense-message" class="notice" role="status"></p>
       <div class="table-wrap"><table id="expense-table"></table></div>
     </div>
